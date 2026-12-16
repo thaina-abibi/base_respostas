@@ -366,6 +366,29 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
 .vis:disabled{cursor:default}
 .vis i{width:10px;height:10px;border-radius:50%;background:currentColor;display:inline-block}
 .alt-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 16px 0}
+.alt-exp{margin-left:auto;padding:10px 20px}
+.ex-sec{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.ex-duas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ex-t{font-family:'Ubuntu',sans-serif;font-weight:500;font-size:12.5px;letter-spacing:3px;color:#2f3d22;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.ex-acoes{font-family:inherit;letter-spacing:.5px;font-size:12px;color:var(--muted)}
+.ex-acoes button{border:0;background:none;color:#3d5a26;text-decoration:underline;cursor:pointer;font-family:inherit;font-size:12px;padding:0}
+.ex-radios{display:flex;flex-direction:column;gap:8px}
+.ex-radios label{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.3px;cursor:pointer}
+.ex-radios label.off{opacity:.45;cursor:default}
+.ex-radios input{width:18px;height:18px;accent-color:#2f3d22}
+.ex-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ex-chips label{display:inline-flex;align-items:center;gap:7px;background:#f3f6ee;border:1px solid #d4ddc8;border-radius:20px;padding:6px 12px;font-size:13px;letter-spacing:.3px;cursor:pointer;user-select:none}
+.ex-chips label:has(input:checked){background:#dcebcd;border-color:#9bb57f}
+.ex-chips input{width:16px;height:16px;accent-color:#2f3d22;margin:0}
+.ex-chips small{color:var(--muted)}
+#mExport .dlg label{flex-direction:row;font-family:inherit;color:inherit;gap:8px;letter-spacing:.3px}
+#mExport .ex-radios label{font-size:14px;gap:10px}
+#mExport .ex-chips label{font-size:13px;gap:7px}
+#mExport .dlg input{padding:0;border:0;border-radius:0;flex:none}
+.ex-rodape{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:flex-end;margin-top:4px}
+.ex-rodape span{margin-right:auto;font-size:14px;letter-spacing:.3px}
+.ex-rodape .btn{padding:12px 22px}
+@media (max-width:760px){.ex-duas{grid-template-columns:1fr}.alt-exp{margin-left:0}}
 .alt-filtros select{height:40px;border:1.5px solid #c8cdbf;border-radius:12px;background:#fff;padding:0 12px;font-size:14px;font-family:inherit;letter-spacing:.5px}
 .alt-info{font-size:14px;color:var(--muted);letter-spacing:1px}
 .alt-mais{display:block;margin:0 auto 30px}
@@ -570,6 +593,7 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
           <select id="altPilar"><option value="">Todos os pilares</option></select>
           <select id="altVis"><option value="">Visíveis e ocultas</option><option value="sim">Só as que aparecem no App SAC</option><option value="nao">Só as ocultas</option></select>
           <span class="alt-info" id="altInfo"></span>
+          <button type="button" class="btn btn-dark alt-exp" id="altExportar">EXPORTAR</button>
         </div>
         <div class="massa" id="altMassa">
           <label class="massa-tudo"><input type="checkbox" id="altTodos"> <span id="altTodosTxt">Selecionar todas desta lista</span></label>
@@ -888,6 +912,33 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
               <li>Clique em <b>Iniciar correções</b>: ele cria um por vez, copiando o modelo mais recente, com pausas de mão humana (12 a 25 s, e 90 s de descanso a cada 15). A porcentagem aparece no pop-up — dá para minimizar, pausar e baixar o relatório.</li>
             </ol>
             <div class="sn-bts"><button type="button" class="btn btn-dark" id="corrCopiar">COPIAR CORREÇÃO DE PILARES</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal" id="mExport" role="dialog" aria-modal="true" style="z-index:22">
+  <div class="dlg" style="width:min(820px,100%)">
+    <h2 class="cab-min"><span>EXPORTAR BASE COMPLETA</span><button type="button" class="bt-min" data-fechar="mExport" title="Fechar">✕</button></h2>
+    <div class="adm-pop">
+      <div class="ex-sec">
+        <div class="ex-t">QUAIS RESPOSTAS</div>
+        <div class="ex-radios" id="exQuais"></div>
+      </div>
+      <div class="ex-sec">
+        <div class="ex-t">PILARES</div>
+        <div class="ex-chips" id="exPilares"></div>
+      </div>
+      <div class="ex-sec ex-duas">
+        <div><div class="ex-t">TIPO</div><div class="ex-chips" id="exTipos"></div></div>
+        <div><div class="ex-t">NO APP SAC</div><div class="ex-chips" id="exVis"></div></div>
+      </div>
+      <div class="ex-sec">
+        <div class="ex-t">COLUNAS <span class="ex-acoes"><button type="button" data-excol="todas">marcar todas</button> · <button type="button" data-excol="nenhuma">desmarcar</button></span></div>
+        <div class="ex-chips" id="exColunas"></div>
+      </div>
+      <div class="ex-rodape">
+        <span id="exResumo"></span>
+        <button type="button" class="btn btn-ok" id="exBaixar">⬇ BAIXAR EXCEL</button>
       </div>
     </div>
   </div>
@@ -3621,7 +3672,142 @@ const fecharPop = id => $('#' + id).classList.remove('on');
 $$('[data-pop]').forEach(b => b.onclick = () => abrirPop(b.dataset.pop));
 $$('[data-fechar]').forEach(b => b.onclick = () => fecharPop(b.dataset.fechar));
 ['mColetor','mAvisos','mRegras','mCorr','mHist'].forEach(id => $('#' + id).addEventListener('click', e => { if(e.target.id === id) fecharPop(id); }));
-document.addEventListener('keydown', e => { if(e.key === 'Escape') ['mColetor','mAvisos','mRegras','mCorr','mHist'].forEach(fecharPop); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') ['mColetor','mAvisos','mRegras','mCorr','mHist','mExport'].forEach(fecharPop); });
+const COLUNAS_EXP = [
+  { k:'id', t:'ID', w:9 }, { k:'num', t:'Nº', w:7 }, { k:'nome', t:'Nome', w:48 }, { k:'pilar', t:'Pilar', w:15 },
+  { k:'subtema', t:'Subtema', w:22 }, { k:'descricao', t:'Descrição', w:24 }, { k:'tipo', t:'Tipo', w:10 },
+  { k:'app', t:'Aparece no App SAC', w:12 }, { k:'codigo', t:'Código invisível', w:24 }, { k:'texto', t:'Texto', w:80 },
+  { k:'tabelas', t:'Tabelas (ServiceNow)', w:40 }, { k:'caixinha', t:'Caixinha de revisão', w:22 }, { k:'revisada', t:'Revisada', w:24 },
+  { k:'criadoEm', t:'Criado em', w:17 }, { k:'atualizadoEm', t:'Atualizado em', w:17 }, { k:'atualizadoPor', t:'Atualizado por', w:22 },
+  { k:'obs', t:'Observação', w:30 }
+];
+const COLS_PADRAO = ['num','nome','pilar','descricao','app','codigo','texto','atualizadoEm','atualizadoPor'];
+const CHAVE_EXP = LOCAL_KEY + '_exportar';
+function lerPrefExp(){ try{ return JSON.parse(localStorage.getItem(CHAVE_EXP) || 'null'); }catch(e){ return null; } }
+function salvarPrefExp(cols){ try{ localStorage.setItem(CHAVE_EXP, JSON.stringify(cols)); }catch(e){} }
+const tipoResp = r => destinoDe(r) === 'servicos' ? 'Serviço' : 'SAC';
+const todasResp = () => Object.keys(baseResp || {}).map(k => ({ ...baseResp[k], id:k })).filter(r => r.nome);
+async function abrirExportar(){
+  if(!FB_ON) return toast('A BASE PRECISA DO FIREBASE CONFIGURADO', true);
+  await carregarBase(); if(!baseResp) return;
+  const todas = todasResp(), nSel = todas.filter(r => selAlt.has(r.id)).length;
+  const filtrada = $('#qAlt').value.trim() || $('#altPilar').value || $('#altVis').value;
+  $('#exQuais').innerHTML = [
+    ['todas', `Todas as respostas da base <small>(${todas.length})</small>`, true],
+    ['lista', `As da lista que está na tela, com a busca e os filtros atuais <small>(${altFiltradas.length})</small>`, !!filtrada],
+    ['sel', `Só as que eu selecionei na lista <small>(${nSel})</small>`, nSel > 0]
+  ].map(([v, t, ok], i) => `<label class="${ok ? '' : 'off'}"><input type="radio" name="exQuais" value="${v}"${ok ? '' : ' disabled'}${(nSel ? v === 'sel' : i === 0) ? ' checked' : ''}> <span>${t}</span></label>`).join('');
+  const pils = PILARES.filter(p => todas.some(r => (r.pilar || 'Geral') === p));
+  $('#exPilares').innerHTML = pils.map(p => `<label><input type="checkbox" data-expil="${esc(p)}" checked> ${esc(p)} <small>${todas.filter(r => (r.pilar || 'Geral') === p).length}</small></label>`).join('');
+  $('#exTipos').innerHTML = ['SAC','Serviço'].map(t => `<label><input type="checkbox" data-extipo="${t}" checked> ${t} <small>${todas.filter(r => tipoResp(r) === t).length}</small></label>`).join('');
+  $('#exVis').innerHTML = [['sim','Aparecem'],['nao','Ocultas']].map(([v, t]) => `<label><input type="checkbox" data-exvis="${v}" checked> ${t} <small>${todas.filter(r => (r.ativo !== false) === (v === 'sim')).length}</small></label>`).join('');
+  const pref = lerPrefExp() || COLS_PADRAO;
+  $('#exColunas').innerHTML = COLUNAS_EXP.map(c => `<label><input type="checkbox" data-exc="${c.k}"${pref.includes(c.k) ? ' checked' : ''}> ${esc(c.t)}</label>`).join('');
+  $$('#mExport input').forEach(i => i.onchange = resumoExportar);
+  resumoExportar();
+  $('#mExport').classList.add('on');
+}
+function linhasExportar(){
+  const quais = (document.querySelector('[name=exQuais]:checked') || {}).value || 'todas';
+  const pil = new Set($$('[data-expil]').filter(c => c.checked).map(c => c.dataset.expil));
+  const tip = new Set($$('[data-extipo]').filter(c => c.checked).map(c => c.dataset.extipo));
+  const vis = new Set($$('[data-exvis]').filter(c => c.checked).map(c => c.dataset.exvis));
+  let l = todasResp();
+  if(quais === 'lista'){ const s = new Set(altFiltradas); l = l.filter(r => s.has(r.id)); }
+  if(quais === 'sel') l = l.filter(r => selAlt.has(r.id));
+  return l.filter(r => pil.has(r.pilar || 'Geral') && tip.has(tipoResp(r)) && vis.has(r.ativo !== false ? 'sim' : 'nao'))
+    .sort((a, b) => (PILARES.indexOf(a.pilar) - PILARES.indexOf(b.pilar)) || ((+numeroDe(a.nome) || 9999) - (+numeroDe(b.nome) || 9999)) || String(a.nome).localeCompare(b.nome));
+}
+const colunasEscolhidas = () => COLUNAS_EXP.filter(c => $$('[data-exc]').some(i => i.checked && i.dataset.exc === c.k));
+function resumoExportar(){
+  const n = linhasExportar().length, c = colunasEscolhidas().length;
+  $('#exResumo').innerHTML = `Vai exportar <b>${n}</b> resposta${n === 1 ? '' : 's'} com <b>${c}</b> coluna${c === 1 ? '' : 's'}.`;
+  $('#exBaixar').disabled = !n || !c;
+}
+$$('[data-excol]').forEach(b => b.onclick = () => { $$('[data-exc]').forEach(i => i.checked = b.dataset.excol === 'todas'); resumoExportar(); });
+$('#altExportar').onclick = abrirExportar;
+$('#mExport').addEventListener('click', e => { if(e.target.id === 'mExport') $('#mExport').classList.remove('on'); });
+$('#exBaixar').onclick = async () => {
+  const linhas = linhasExportar(), cols = colunasEscolhidas();
+  if(!linhas.length || !cols.length) return;
+  const bt = $('#exBaixar'); bt.disabled = true; bt.textContent = 'GERANDO…';
+  try{
+    let cx = null, rv = null;
+    if(cols.some(c => c.k === 'caixinha' || c.k === 'revisada')) [cx, rv] = await Promise.all([fb('caixinhas'), fb('revisadas')]);
+    const caixaDe = {};
+    Object.values(cx || {}).forEach(c => Object.keys((c && c.itens) || {}).forEach(rid => { caixaDe[rid] = c.nome; }));
+    const val = (r, k) => {
+      switch(k){
+        case 'num': return numeroDe(r.nome) || '';
+        case 'pilar': return r.pilar || 'Geral';
+        case 'descricao': return r.descricao || '';
+        case 'tipo': return tipoResp(r);
+        case 'app': return r.ativo !== false ? 'Sim' : 'Não';
+        case 'texto': return semCodigos(r.texto || '').trim();
+        case 'tabelas': return (Array.isArray(r.tabelas) ? r.tabelas : String(r.tabelas || '').split(',')).map(t => String(t).trim()).filter(Boolean).map(t => typeof nomeTab === 'function' ? nomeTab(t) : t).join(', ');
+        case 'caixinha': return caixaDe[r.id] || '';
+        case 'revisada': { const x = rv && rv[r.id]; return x ? `Sim${x.por ? ' — ' + x.por : ''}${x.em ? ' em ' + fmt(x.em) : ''}` : 'Não'; }
+        default: return r[k] == null ? '' : String(r[k]);
+      }
+    };
+    const dados = [cols.map(c => c.t)].concat(linhas.map(r => cols.map(c => val(r, c.k))));
+    const blob = gerarXlsx(dados, cols.map(c => c.w), 'Base completa');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'base-completa-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    salvarPrefExp(cols.map(c => c.k));
+    registrar('Exportou a Base Completa', `${linhas.length} respostas`, cols.map(c => c.t).join(', '));
+    toast(`EXCEL BAIXADO: ${linhas.length} RESPOSTA${linhas.length === 1 ? '' : 'S'}`);
+    $('#mExport').classList.remove('on');
+  }catch(e){ toast('NÃO FOI POSSÍVEL EXPORTAR: ' + e.message, true); }
+  bt.disabled = false; bt.textContent = '⬇ BAIXAR EXCEL';
+};
+function gerarXlsx(linhas, larguras, nomeAba){
+  const enc = new TextEncoder();
+  const xml = s => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F￾￿]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colL = n => { let s = ''; n++; while(n){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const nc = linhas[0].length, ult = colL(nc - 1) + linhas.length;
+  const corpo = linhas.map((l, i) => `<row r="${i + 1}">` + l.map((v, j) => {
+    const t = String(v == null ? '' : v).slice(0, 32000);
+    return `<c r="${colL(j)}${i + 1}" t="inlineStr" s="${i ? 2 : 1}"><is><t xml:space="preserve">${xml(t)}</t></is></c>`;
+  }).join('') + '</row>').join('');
+  const aba = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    + `<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
+    + `<sheetData>${corpo}</sheetData><autoFilter ref="A1:${ult}"/></worksheet>`;
+  const arquivos = {
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xml(nomeAba).slice(0, 31)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${xml(nomeAba).slice(0, 31)}'!$A$1:$${colL(nc - 1)}$${linhas.length}</definedName></definedNames></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F3D22"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    'xl/worksheets/sheet1.xml': aba
+  };
+  const tabCrc = new Uint32Array(256);
+  for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tabCrc[n] = c >>> 0; }
+  const crc32 = b => { let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = tabCrc[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const partes = [], central = [];
+  let pos = 0;
+  const u16 = (v, a, o) => { a[o] = v & 255; a[o + 1] = (v >>> 8) & 255; };
+  const u32 = (v, a, o) => { a[o] = v & 255; a[o + 1] = (v >>> 8) & 255; a[o + 2] = (v >>> 16) & 255; a[o + 3] = (v >>> 24) & 255; };
+  Object.keys(arquivos).forEach(nome => {
+    const nb = enc.encode(nome), db_ = enc.encode(arquivos[nome]), crc = crc32(db_);
+    const lh = new Uint8Array(30 + nb.length);
+    u32(0x04034b50, lh, 0); u16(20, lh, 4); u16(0x0800, lh, 6); u16(0, lh, 8); u16(0, lh, 10); u16(0x21, lh, 12);
+    u32(crc, lh, 14); u32(db_.length, lh, 18); u32(db_.length, lh, 22); u16(nb.length, lh, 26); u16(0, lh, 28); lh.set(nb, 30);
+    const ch = new Uint8Array(46 + nb.length);
+    u32(0x02014b50, ch, 0); u16(20, ch, 4); u16(20, ch, 6); u16(0x0800, ch, 8); u16(0, ch, 10); u16(0, ch, 12); u16(0x21, ch, 14);
+    u32(crc, ch, 16); u32(db_.length, ch, 20); u32(db_.length, ch, 24); u16(nb.length, ch, 28); u16(0, ch, 30); u16(0, ch, 32);
+    u16(0, ch, 34); u16(0, ch, 36); u32(0, ch, 38); u32(pos, ch, 42); ch.set(nb, 46);
+    partes.push(lh, db_); central.push(ch); pos += lh.length + db_.length;
+  });
+  const tamCentral = central.reduce((s, c) => s + c.length, 0), fim = new Uint8Array(22);
+  u32(0x06054b50, fim, 0); u16(0, fim, 4); u16(0, fim, 6); u16(central.length, fim, 8); u16(central.length, fim, 10);
+  u32(tamCentral, fim, 12); u32(pos, fim, 16); u16(0, fim, 20);
+  return new Blob([...partes, ...central, fim], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
 $('#corrCopiar').onclick = () => copiarTexto($('#codigo-correcao').textContent.trim(), 'CORREÇÃO DE PILARES COPIADA — COLE NO CONSOLE (F12) DO SERVICENOW');
 
 const FCM_VERSAO = '10.12.2';
