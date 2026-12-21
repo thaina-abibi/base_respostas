@@ -46,6 +46,15 @@ nav button.nav-api:hover{color:#f5d90a;border-color:#f5d90a}
 .dlg h2.cab-min{display:flex;align-items:center;justify-content:center;gap:12px;position:relative;padding-left:56px;padding-right:56px}
 .bt-min{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;letter-spacing:0;line-height:1}
 .bt-min:hover{background:#f5d90a;color:#2f3d22}
+.doca{position:fixed;right:170px;bottom:18px;z-index:40;display:flex;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:8px;max-width:calc(100vw - 480px);pointer-events:none}
+.doca:empty{display:none}
+.doca-it{pointer-events:auto;display:flex;align-items:center;gap:6px;width:250px;background:var(--side);color:#fff;border-radius:14px;box-shadow:0 10px 26px rgba(0,0,0,.35);padding:4px 6px 4px 14px;cursor:pointer;font-family:'Ubuntu',sans-serif;font-size:12.5px;letter-spacing:1.5px}
+.doca-it:hover{background:#3d4f2c}
+.doca-it .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 0}
+.doca-it .t small{display:block;font-size:10.5px;letter-spacing:1.5px;color:#f5d90a;margin-bottom:1px}
+.doca-it button{flex:none;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:8px;width:28px;height:28px;cursor:pointer;font-size:13px}
+.doca-it button:hover{background:#f5d90a;color:#2f3d22}
+@media (max-width:760px){.doca{right:12px;left:72px;bottom:96px;max-width:none}.doca-it{width:200px}}
 .modal.min{background:transparent;pointer-events:none;align-items:flex-end;justify-content:flex-end;padding:0 22px 22px 0}
 .modal.min .dlg{pointer-events:auto;width:340px!important;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer}
 .modal.min .dlg > :not(h2){display:none}
@@ -788,6 +797,7 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
   </div>
 </div>
 
+<div class="doca" id="doca" aria-label="Pop-ups minimizados"></div>
 <div class="modal" id="mNova" role="dialog" aria-modal="true" aria-labelledby="mTit">
   <div class="dlg">
     <h2 class="cab-min"><span id="mTit">NOVA RESPOSTA</span><button type="button" class="bt-min" data-min="mNova" title="Minimizar">—</button></h2>
@@ -2569,7 +2579,7 @@ function mostrarBannerSug(s, existente){
     + (podeUsarTexto ? `<div class="sb-txt">${esc(semCodigos(s.texto))}</div><button type="button" class="btn btn-ok" id="rUsarSug">USAR TEXTO SUGERIDO NO EDITOR</button>` : '')
     + (notaAceite ? `<div style="margin-top:6px"><b>Descrição do aceite:</b> ${esc(notaAceite)}</div>` : '')
     + `<div style="margin-top:6px;font-size:12px;color:#55604a">Ao SALVAR, a sugestão fica como ACEITA.</div>`;
-  el.hidden = false;
+  el.hidden = false; bannerExistente = existente;
   const bt = $('#rUsarSug');
   if(bt) bt.onclick = () => { $('#rEditor').innerHTML = textoParaHtmlEditor(semCodigos(s.texto)); editorMexido = true; toast('TEXTO SUGERIDO COLOCADO NO EDITOR'); };
 }
@@ -3170,6 +3180,11 @@ function atualizarCodigo(){
 ['input','change'].forEach(ev => ['#rNome','#rPilar','#rDesc'].forEach(s => $(s).addEventListener(ev, atualizarCodigo)));
 let modoServico = false;
 function abrirResp(id, tipo, pre){
+  if(id && !pre){
+    const ja = minimizados.find(x => x.tipo === 'resp' && x.g.editandoResp === id);
+    if(ja){ restaurarMin(ja.n); return; }
+  }
+  if($('#mResp').classList.contains('on') && editorMexido) minimizarResp();
   editandoResp = id;
   sugEmEdicao = null; $('#rSug').hidden = true; $('#rSug').innerHTML = '';
   modoServico = id ? destinoDe(baseResp[id]) === 'servicos' : tipo === 'servico';
@@ -3252,21 +3267,95 @@ $('#rPilar').addEventListener('change', () => {
   if(!editandoResp && /^\d+ - $/.test($('#rNome').value)){ $('#rNome').value = numerosLivres().proximo + ' - '; atualizarCodigo(); }
   infoNumero();
 });
+const minimizados = [];
+let bannerExistente = false, seqMin = 0;
+const CONTEUDO_MIN = ['rTit','rEditor','rSug','rInfo','rPilar','rDesc'];
+function fotoResp(){
+  const campos = {};
+  $$('#mResp [id]').forEach(el => {
+    const f = { hidden: el.hidden, cls: el.className, disp: el.style.display };
+    if('value' in el && el.tagName !== 'BUTTON') f.value = el.value;
+    if(el.type === 'checkbox') f.checked = el.checked;
+    if('disabled' in el) f.disabled = el.disabled;
+    if(CONTEUDO_MIN.includes(el.id)) f.html = el.innerHTML;
+    campos[el.id] = f;
+  });
+  return { tipo: 'resp', n: ++seqMin, campos, modal: $('#mResp').className,
+    g: { editandoResp, modoServico, sugEmEdicao, notaAceite, textoOriginal, editorMexido, codigoAnterior, bannerExistente } };
+}
+function aplicarFoto(f){
+  ({ editandoResp, modoServico, sugEmEdicao, notaAceite, textoOriginal, editorMexido, codigoAnterior, bannerExistente } = f.g);
+  Object.keys(f.campos).forEach(id => {
+    const el = document.getElementById(id), c = f.campos[id]; if(!el) return;
+    if(c.html !== undefined) el.innerHTML = c.html;
+    el.hidden = c.hidden; el.className = c.cls; el.style.display = c.disp;
+    if(c.value !== undefined) el.value = c.value;
+    if(c.checked !== undefined) el.checked = c.checked;
+    if(c.disabled !== undefined) el.disabled = c.disabled;
+  });
+  $('#mResp').className = f.modal.replace(/\b(on|min)\b/g, '').trim();
+  if(sugEmEdicao && db.sugestoes[sugEmEdicao]) mostrarBannerSug(db.sugestoes[sugEmEdicao], bannerExistente);
+  atualizarCodigo(); infoNumero();
+  const id = editandoResp;
+  if(id && FB_ON && !editorMexido) fb('respostasHtml/' + id).then(html => {
+    if(html && editandoResp === id && $('#mResp').classList.contains('on') && !editorMexido){ const limpo = limparHtml(html); if(limpo) $('#rEditor').innerHTML = limpo; }
+  }).catch(() => {});
+}
+function minimizarResp(){
+  if(!$('#mResp').classList.contains('on')) return;
+  const f = fotoResp();
+  f.titulo = ($('#rNome').value || '').trim() || 'Resposta sem nome';
+  f.sub = (editandoResp ? editandoResp : 'NOVA') + (modoServico ? ' · SERVIÇO' : ' · SAC') + (sugEmEdicao ? ' · SUGESTÃO' : '');
+  minimizados.push(f);
+  $('#mResp').classList.remove('on', 'min'); sugEmEdicao = null; notaAceite = '';
+  renderDoca();
+}
+function restaurarMin(n){
+  const i = minimizados.findIndex(x => x.n === n); if(i < 0) return;
+  const f = minimizados[i];
+  if(f.tipo === 'resp'){
+    if($('#mResp').classList.contains('on')) minimizarResp();
+    minimizados.splice(minimizados.findIndex(x => x.n === n), 1);
+    aplicarFoto(f);
+    $('#mResp').classList.add('on'); $('#mResp .bt-min').textContent = '—';
+  } else {
+    minimizados.splice(i, 1);
+    $('#mNova').classList.add('on');
+  }
+  renderDoca();
+}
+function descartarMin(n){
+  const f = minimizados.find(x => x.n === n); if(!f) return;
+  if(f.tipo === 'resp' && f.g.editorMexido && !confirm(`Fechar "${f.titulo}" sem salvar? O que foi alterado será perdido.`)) return;
+  minimizados.splice(minimizados.indexOf(f), 1);
+  if(f.tipo === 'nova') fechar();
+  renderDoca();
+}
+function minimizarNova(){
+  if(!$('#mNova').classList.contains('on')) return;
+  $('#mNova').classList.remove('on', 'min');
+  if(!minimizados.some(x => x.tipo === 'nova')) minimizados.push({ tipo: 'nova', n: ++seqMin });
+  renderDoca();
+}
+function renderDoca(){
+  $('#doca').innerHTML = minimizados.map(f => {
+    const t = f.tipo === 'nova' ? ($('#fModelo').value.trim() || $('#mTit').textContent) : f.titulo;
+    const s = f.tipo === 'nova' ? 'SUGESTÃO · ' + $('#mTit').textContent : f.sub;
+    return `<div class="doca-it" data-dmin="${f.n}" title="Abrir de novo"><span class="t"><small>${esc(s)}</small>${esc(t)}</span><button type="button" data-dfec="${f.n}" title="Fechar sem salvar">✕</button></div>`;
+  }).join('');
+  $$('[data-dmin]').forEach(el => el.onclick = e => { if(!e.target.closest('[data-dfec]')) restaurarMin(+el.dataset.dmin); });
+  $$('[data-dfec]').forEach(b => b.onclick = e => { e.stopPropagation(); descartarMin(+b.dataset.dfec); });
+}
 $$('[data-min]').forEach(b => b.onclick = e => {
   e.stopPropagation();
-  const m = $('#' + b.dataset.min), min = m.classList.toggle('min');
-  b.textContent = min ? '▢' : '—'; b.title = min ? 'Restaurar' : 'Minimizar';
+  if(b.dataset.min === 'mResp') minimizarResp(); else minimizarNova();
 });
-['mResp','mNova'].forEach(id => $('#' + id + ' .dlg').addEventListener('click', () => {
-  const m = $('#' + id); if(!m.classList.contains('min')) return;
-  m.classList.remove('min'); const b = m.querySelector('.bt-min'); b.textContent = '—'; b.title = 'Minimizar';
-}));
 ['copy','cut','dragstart','contextmenu'].forEach(ev => $('#rCod').addEventListener(ev, e => e.preventDefault()));
 
 
 $('#rExcluir').onclick = () => { if(!editandoResp) return fecharResp(); const id = editandoResp; fecharResp(); abrirExcluir(id); };
 $('#rCancel').onclick = fecharResp;
-$('#mResp').onclick = e => { if(e.target.id === 'mResp') fecharResp(); };
+$('#mResp').onclick = e => { if(e.target.id === 'mResp') minimizarResp(); };
 $('#fResp').onsubmit = async e => {
   e.preventDefault();
   const bt = $('#rSalvar'); bt.disabled = true;
@@ -4257,6 +4346,9 @@ async function decidirDiv(i, importar){
 
 const TEXTO_PADRAO = 'Prezado(a),\n\nInformamos que\n\nAgradecemos pelo contato e permanecemos à disposição.\n\nAtenciosamente,\nServiço de Atendimento ao Cidadão.';
 function abrirForm(base){
+  const jaMin = minimizados.find(x => x.tipo === 'nova');
+  if(jaMin && !base){ restaurarMin(jaMin.n); return; }
+  if(jaMin){ minimizados.splice(minimizados.indexOf(jaMin), 1); renderDoca(); }
   $('#fNova').reset();
   if(base){
     $('#mTit').textContent = 'EDITAR E REENVIAR';
@@ -4265,7 +4357,7 @@ function abrirForm(base){
   } else { $('#mTit').textContent = 'NOVA RESPOSTA'; $('#fTexto').value = TEXTO_PADRAO; }
   $('#mNova').classList.add('on'); setTimeout(() => $('#fModelo').focus(), 50);
 }
-const fechar = () => $('#mNova').classList.remove('on', 'min');
+const fechar = () => { $('#mNova').classList.remove('on', 'min'); const i = minimizados.findIndex(x => x.tipo === 'nova'); if(i >= 0){ minimizados.splice(i, 1); renderDoca(); } };
 $('#btnNova').onclick = () => {
   if(!(podeEditar() && FB_ON)) return abrirForm();
   $('#mTipoNova').classList.add('on'); setTimeout(() => $('#mTipoNova .tn-op').focus(), 50);
@@ -4330,7 +4422,7 @@ $$('#mTipoNova [data-tipo]').forEach(b => b.onclick = async () => {
   if(baseResp) abrirResp('', b.dataset.tipo);
 });
 $('#fCancel').onclick = fechar;
-$('#mNova').onclick = e => { if(e.target.id === 'mNova') fechar(); };
+$('#mNova').onclick = e => { if(e.target.id === 'mNova') minimizarNova(); };
 document.addEventListener('keydown', e => { if(e.key === 'Escape'){ fechar(); if($('#mRecusa').classList.contains('on')) fecharRecusa(); } });
 $('#fNova').onsubmit = async e => {
   e.preventDefault();
