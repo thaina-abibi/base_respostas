@@ -1065,7 +1065,7 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
   const usuarioAdmin = async () => {
     if (ADMIN_ID) return ADMIN_ID;
     try {
-      const u = await api('GET', `sys_user?sysparm_query=${q('user_name=admin^ORname=System Administrator')}&sysparm_fields=sys_id,name&sysparm_limit=1`);
+      const u = await api('GET', `sys_template?sysparm_query=${q('user_name=admin^ORname=System Administrator')}&sysparm_fields=sys_id,name&sysparm_limit=1`);
       ADMIN_ID = (u && u[0] && u[0].sys_id) || ADMIN_PADRAO;
     } catch (e) { ADMIN_ID = ADMIN_PADRAO; }
     return ADMIN_ID;
@@ -1657,7 +1657,7 @@ ${corpo}
 
   let adminId = ADMIN_PADRAO;
   try {
-    const u = await api('GET', `sys_user?sysparm_query=${q('user_name=admin^ORname=System Administrator')}&sysparm_fields=sys_id&sysparm_limit=1`);
+    const u = await api('GET', `sys_template?sysparm_query=${q('user_name=admin^ORname=System Administrator')}&sysparm_fields=sys_id&sysparm_limit=1`);
     if (u && u[0]) adminId = u[0].sys_id;
   } catch (e) {}
 
