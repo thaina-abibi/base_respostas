@@ -242,6 +242,14 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
 .t-sin .tipo-pill{background:#e9eec6;color:#55611c;border-color:#cbd38a} .t-alt .tipo-pill{background:#d6ede2;color:#2c6a50;border-color:#a9d4c0} .t-nova .tipo-pill{background:#dcebcd;color:#3b5d20;border-color:#b5d29a}
 .sug-rot{font-size:11.5px;letter-spacing:2px;font-weight:600;color:#55604a;margin:2px 0 4px}
 .sug textarea[readonly]{background:rgba(255,255,255,.65)}
+.sug-nota.ana{background:#eef5e7;border-color:#b5d29a}
+.sug-nota.ace{background:#e6f2ee;border-color:#a9d4c0}
+.sug-ana{display:inline-block;background:#e9eec6;color:#55611c;border:1px solid #cbd38a;border-radius:20px;padding:2px 12px;font-size:11.5px;letter-spacing:2px;font-weight:600;margin-left:8px;vertical-align:middle}
+.btn-ana{background:#e9eec6;color:#4d5a12}
+.btn-ana:hover{background:#dfe6ac}
+.bt-hist{border:1px solid #c8d4b8;background:#fff;color:#2f3d22;border-radius:10px;padding:6px 12px;font-size:12px;letter-spacing:1.5px;cursor:pointer;font-family:inherit}
+.bt-hist:hover{background:#f5d90a;border-color:#d8bd00}
+.h-ev.ana{border-left-color:#b5c25a} .h-ev.atr{border-left-color:#7fbca0}
 .sug-nota.rec{background:#fff0f0;border-color:#f3b4b4}
 .leg-tipos{display:flex;flex-wrap:wrap;gap:8px;margin:-12px 0 18px;font-size:12px;letter-spacing:1.5px}
 .leg-tipos span{border-radius:20px;padding:3px 12px;font-weight:600;border:1px solid}
@@ -954,8 +962,8 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
     <h2 id="rcTit">RECUSAR SUGESTÃO</h2>
     <form id="fRecusa" style="grid-template-columns:1fr">
       <p class="txt" id="rcInfo"></p>
-      <label class="full">MOTIVO DA RECUSA<textarea id="rcMotivo" required placeholder="Explique por que a sugestão não será aplicada"></textarea></label>
-      <div class="acts" style="grid-column:1"><button type="button" class="btn btn-no" id="rcCancelar">CANCELAR</button><button class="btn btn-dark" type="submit" id="rcOk">RECUSAR</button></div>
+      <label class="full"><span id="rcRot">MOTIVO DA RECUSA</span><textarea id="rcMotivo" placeholder="Explique por que a sugestão não será aplicada"></textarea></label>
+      <div class="acts" style="grid-column:1"><button type="button" class="btn btn-no" id="rcCancelar">CANCELAR</button><button type="button" class="btn btn-ok" id="rcOk2" hidden>SÓ ACEITAR</button><button class="btn btn-dark" type="submit" id="rcOk">RECUSAR</button></div>
     </form>
   </div>
 </div>
@@ -2400,16 +2408,18 @@ function renderSug(){
     return `<div class="sug ${tp.cls}">
      ${tag(s)}
      <div>
-       <div class="card-tit">${esc(s.modelo)}${s.origem ? `<span class="origem">${s.origem === 'consulta' ? 'APP 02' : esc(String(s.origem).toUpperCase())}</span>` : ''}</div>
+       <div class="card-tit">${esc(s.modelo)}${s.origem ? `<span class="origem">${s.origem === 'consulta' ? 'APP 02' : esc(String(s.origem).toUpperCase())}</span>` : ''}${s.status === 'pendente' && s.emAnalise ? '<span class="sug-ana">🔎 EM ANÁLISE</span>' : ''}</div>
        <div class="card">
          <div class="card-head"><span class="k tipo-pill">${tp.icone} ${esc(s.tipo || 'RESPOSTA NOVA')}</span><span class="c">${esc(s.categoria)}</span></div>
          ${s.problema ? `<div class="sug-nota"><b>PROBLEMA APONTADO:</b> ${esc(s.problema)}</div>` : ''}
          ${s.justificativa ? `<div class="sug-nota"><b>POR QUÊ:</b> ${esc(s.justificativa)}</div>` : ''}
          ${s.status === 'recusado' && s.motivoRecusa ? `<div class="sug-nota rec"><b>MOTIVO DA RECUSA:</b> ${esc(s.motivoRecusa)}${s.responsavel ? ` <small>— ${esc(s.responsavel)}</small>` : ''}</div>` : ''}
+         ${s.status === 'aceito' && s.notaAceite ? `<div class="sug-nota ace"><b>DESCRIÇÃO DO ACEITE:</b> ${esc(s.notaAceite)}${s.responsavel ? ` <small>— ${esc(s.responsavel)}</small>` : ''}</div>` : ''}
+         ${s.status === 'pendente' && s.emAnalise ? `<div class="sug-nota ana"><b>EM ANÁLISE:</b> ${esc(s.notaAnalise || '')} <small>— ${esc(s.analisePor || '')}${s.analiseEm ? ' em ' + fmt(s.analiseEm) : ''}</small></div>` : ''}
          <div class="sug-rot">${tp.cls === 't-sin' ? 'TEXTO ATUAL DA RESPOSTA' : 'TEXTO SUGERIDO'}</div>
          <textarea data-id="${s.id}" readonly>${esc(s.texto)}</textarea>
-         ${s.status !== 'recusado' ? `<div class="card-act" style="justify-content:flex-start;margin-bottom:-4px"><button class="btn btn-copiar" data-sn="${s.id}" title="Copia para colar na API do ServiceNow">📋 COPIAR</button></div>` : ''}
-         ${pode ? `<div class="card-act"><button class="btn btn-no" data-rec="${s.id}">RECUSAR</button><button class="btn btn-ok" data-ace="${s.id}" title="Abre a resposta para alterar, com as informações da sugestão">ACEITAR</button></div>` : ''}
+         <div class="card-act" style="justify-content:flex-start;margin-bottom:-4px">${s.status !== 'recusado' ? `<button class="btn btn-copiar" data-sn="${s.id}" title="Copia para colar na API do ServiceNow">📋 COPIAR</button>` : ''}<button type="button" class="bt-hist" data-shist="${s.id}" title="Atribuições, reatribuições e decisões desta sugestão">🕘 HISTÓRICO (${eventosSug(s).length})</button></div>
+         ${pode ? `<div class="card-act"><button class="btn btn-no" data-rec="${s.id}">RECUSAR</button><button class="btn btn-ana" data-ana="${s.id}">EM ANÁLISE</button><button class="btn btn-ok" data-ace="${s.id}" title="Descreva e escolha: alterar a resposta ou só aceitar">ACEITAR</button></div>` : ''}
          ${s.status === 'pendente' && isAdmin() ? `<div class="atrib">ATRIBUIR A:
            <select data-atr="${s.id}"><option value="">— ninguém —</option>${usuariosAtivos().map(u => `<option value="${esc(u.u)}"${s.atribuidoA === u.u ? ' selected' : ''}>${esc(titulo(u.nome))}</option>`).join('')}</select></div>` : ''}
        </div>
@@ -2418,8 +2428,10 @@ function renderSug(){
        ${s.status !== 'pendente' ? `<p class="st ${s.status === 'aceito' ? 's-ace' : 's-rec'}">${s.status === 'aceito' ? 'ACEITO' : 'RECUSADO'}</p>` : ''}</div>
     </div>`;
   }).join('');
-  $$('[data-ace]').forEach(b => b.onclick = () => aceitarSugestao(b.dataset.ace));
-  $$('[data-rec]').forEach(b => b.onclick = () => abrirRecusa(b.dataset.rec));
+  $$('[data-ace]').forEach(b => b.onclick = () => abrirDecisao(b.dataset.ace, 'aceito'));
+  $$('[data-rec]').forEach(b => b.onclick = () => abrirDecisao(b.dataset.rec, 'recusado'));
+  $$('[data-ana]').forEach(b => b.onclick = () => abrirDecisao(b.dataset.ana, 'analise'));
+  $$('[data-shist]').forEach(b => b.onclick = () => abrirHistSug(b.dataset.shist));
   $$('[data-atr]').forEach(sel => sel.onchange = () => atribuir(sel.dataset.atr, sel.value));
   $$('[data-sn]').forEach(b => b.onclick = () => copiarSugestaoSN(b.dataset.sn));
 }
@@ -2439,8 +2451,10 @@ async function atribuir(id, usuario){
   const u = usuario ? db.usuarios[usuario] : null;
   const novo = {...(await sugAtual(id))};
   delete novo.avisoAtribPara;
+  const antes = novo.atribuidoA ? (novo.atribuidoNome || novo.atribuidoA) : '';
   if(u){ Object.assign(novo, { atribuidoA: u.u, atribuidoNome: titulo(u.nome), atribuidoPor: titulo(me.nome), atribuidoEm: Date.now() }); }
   else { ['atribuidoA','atribuidoNome','atribuidoPor','atribuidoEm'].forEach(k => delete novo[k]); }
+  addHistSug(novo, u ? { acao: antes ? 'reatribuiu' : 'atribuiu', de: antes, para: titulo(u.nome) } : { acao: 'removeu', de: antes });
   try{
     await gravar('sugestoes', id, novo);
     document.activeElement.blur(); renderSug();
@@ -2472,25 +2486,62 @@ $('#fAviso').onsubmit = e => {
   $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'pendente'));
   go('sugestoes');
 };
-let recusando = null;
-function abrirRecusa(id){
+let recusando = null, decisao = 'recusado', notaAceite = '';
+const DECISOES = {
+  recusado: { tit: 'RECUSAR', rot: 'MOTIVO DA RECUSA', ph: 'Explique por que a sugestão não será aplicada', ok: 'RECUSAR', min: 5 },
+  analise:  { tit: 'EM ANÁLISE', rot: 'DESCRIÇÃO DA ANÁLISE', ph: 'O que está sendo verificado, com quem, o que falta…', ok: 'SALVAR', min: 3 },
+  aceito:   { tit: 'ACEITAR', rot: 'DESCRIÇÃO DO ACEITE (opcional)', ph: 'Ex.: ajustar o prazo para 30 dias no segundo parágrafo', ok: 'SALVAR E ALTERAR A RESPOSTA', min: 0 }
+};
+function abrirDecisao(id, tipo){
   const s = db.sugestoes[id]; if(!s) return;
-  recusando = id;
-  $('#rcTit').textContent = 'RECUSAR ' + (s.tipo || 'SUGESTÃO');
-  $('#rcInfo').innerHTML = `<b>${esc(s.modelo)}</b><br><small>Enviada por ${esc(s.autor || '—')} em ${fmt(s.criadoEm)}</small>`;
-  $('#rcMotivo').value = '';
+  const d = DECISOES[tipo];
+  recusando = id; decisao = tipo;
+  $('#rcTit').textContent = d.tit + ' ' + (s.tipo || 'SUGESTÃO');
+  $('#rcInfo').innerHTML = `<b>${esc(s.modelo)}</b><br><small>Enviada por ${esc(s.autor || '—')} em ${fmt(s.criadoEm)}${s.atribuidoNome ? ' · atribuída a ' + esc(s.atribuidoNome) : ''}</small>`;
+  $('#rcRot').textContent = d.rot;
+  $('#rcMotivo').placeholder = d.ph;
+  $('#rcMotivo').value = tipo === 'analise' ? (s.notaAnalise || '') : '';
+  $('#rcOk').textContent = d.ok;
+  $('#rcOk').className = 'btn ' + (tipo === 'recusado' ? 'btn-dark' : 'btn-ok');
+  $('#rcOk2').hidden = tipo !== 'aceito';
   $('#mRecusa').classList.add('on'); setTimeout(() => $('#rcMotivo').focus(), 50);
 }
+const abrirRecusa = id => abrirDecisao(id, 'recusado');
 const fecharRecusa = () => { $('#mRecusa').classList.remove('on'); recusando = null; };
+function addHistSug(obj, ev){
+  const em = Date.now(), k = 'h' + em.toString(36) + Math.random().toString(36).slice(2, 5);
+  obj.historico = { ...(obj.historico || {}), [k]: { em, por: me ? titulo(me.nome) : '', ...ev } };
+  Object.keys(obj.historico[k]).forEach(x => { if(obj.historico[k][x] === '' || obj.historico[k][x] == null) delete obj.historico[k][x]; });
+  return obj;
+}
+async function marcarAnalise(id, nota){
+  const s = db.sugestoes[id]; if(!s) return;
+  const novo = {...(await sugAtual(id)), emAnalise: true, notaAnalise: nota, analisePor: me ? titulo(me.nome) : '', analiseEm: Date.now()};
+  addHistSug(novo, { acao: 'analise', nota });
+  try{
+    await gravar('sugestoes', id, novo); render();
+    registrar('Colocou sugestão em análise', s.modelo, nota);
+    toast('SUGESTÃO EM ANÁLISE');
+  }catch(e){ toast('NÃO FOI POSSÍVEL SALVAR: ' + e.message, true); }
+}
+$('#rcOk2').onclick = async () => {
+  const id = recusando; if(!id) return fecharRecusa();
+  const nota = $('#rcMotivo').value.trim();
+  $('#rcOk2').disabled = true;
+  await decidir(id, 'aceito', nota, true);
+  $('#rcOk2').disabled = false; fecharRecusa();
+};
 $('#rcCancelar').onclick = fecharRecusa;
 $('#mRecusa').onclick = e => { if(e.target.id === 'mRecusa') fecharRecusa(); };
 $('#fRecusa').onsubmit = async e => {
   e.preventDefault();
-  const motivo = $('#rcMotivo').value.trim();
-  if(motivo.length < 5){ toast('ESCREVA O MOTIVO DA RECUSA', true); return; }
+  const motivo = $('#rcMotivo').value.trim(), d = DECISOES[decisao];
+  if(motivo.length < d.min){ toast(decisao === 'recusado' ? 'ESCREVA O MOTIVO DA RECUSA' : 'ESCREVA A DESCRIÇÃO', true); return; }
   const id = recusando; if(!id) return fecharRecusa();
+  if(decisao === 'aceito'){ fecharRecusa(); notaAceite = motivo; return aceitarSugestao(id); }
   $('#rcOk').disabled = true;
-  await decidir(id, 'recusado', motivo);
+  if(decisao === 'analise') await marcarAnalise(id, motivo);
+  else await decidir(id, 'recusado', motivo);
   $('#rcOk').disabled = false; fecharRecusa();
 };
 
@@ -2516,26 +2567,29 @@ function mostrarBannerSug(s, existente){
     + (s.justificativa ? `<div><b>Por quê:</b> ${esc(s.justificativa)}</div>` : '')
     + (!existente ? `<div><b>${tp.cls === 't-nova' ? 'Resposta nova:' : 'Não achei esta resposta na base —'}</b> o texto sugerido já está no editor. Confira número, pilar e descrição antes de salvar.</div>` : '')
     + (podeUsarTexto ? `<div class="sb-txt">${esc(semCodigos(s.texto))}</div><button type="button" class="btn btn-ok" id="rUsarSug">USAR TEXTO SUGERIDO NO EDITOR</button>` : '')
+    + (notaAceite ? `<div style="margin-top:6px"><b>Descrição do aceite:</b> ${esc(notaAceite)}</div>` : '')
     + `<div style="margin-top:6px;font-size:12px;color:#55604a">Ao SALVAR, a sugestão fica como ACEITA.</div>`;
   el.hidden = false;
   const bt = $('#rUsarSug');
   if(bt) bt.onclick = () => { $('#rEditor').innerHTML = textoParaHtmlEditor(semCodigos(s.texto)); editorMexido = true; toast('TEXTO SUGERIDO COLOCADO NO EDITOR'); };
 }
 
-async function decidir(id, st, motivo){
+async function decidir(id, st, motivo, semPublicar){
   const s = db.sugestoes[id]; if(!s) return;
   const novo = {...(await sugAtual(id)), status: st, atualizadoEm: Date.now(),
                 responsavel: me ? titulo(me.nome) : '', descricao: st === 'aceito' ? 'Resposta Resolutiva' : 'Editar para enviar'};
-  if(motivo) novo.motivoRecusa = motivo;
+  if(motivo) st === 'aceito' ? novo.notaAceite = motivo : novo.motivoRecusa = motivo;
+  ['emAnalise','notaAnalise','analisePor','analiseEm'].forEach(k => delete novo[k]);
+  addHistSug(novo, { acao: st, nota: motivo || '', extra: st === 'aceito' && semPublicar ? 'sem alterar a resposta' : '' });
   try{
-    if(st === 'aceito' && FB_ON){
+    if(st === 'aceito' && FB_ON && !semPublicar){
       novo.respostaId = await aplicarNaBase(novo);
       novo.publicadaComo = novo.respostaId;
     }
     await gravar('sugestoes', id, novo); document.activeElement.blur(); render();
     registrar(st === 'aceito' ? 'Aceitou sugestão' : 'Recusou sugestão', s.modelo,
       `${s.tipo || ''} · enviada por ${s.autor || '—'}${novo.respostaId ? ' · publicada como ' + novo.respostaId : ''}${s.atribuidoNome ? ' · estava atribuída a ' + s.atribuidoNome : ''}${motivo ? ' · motivo: ' + motivo : ''}`);
-    toast(st === 'aceito' ? 'SUGESTÃO ACEITA E PUBLICADA NO APP 02' : 'SUGESTÃO RECUSADA');
+    toast(st === 'aceito' ? (semPublicar ? 'SUGESTÃO ACEITA' : 'SUGESTÃO ACEITA E PUBLICADA NO APP 02') : 'SUGESTÃO RECUSADA');
   }catch(e){ toast('NÃO FOI POSSÍVEL CONCLUIR: ' + e.message, true); }
 }
 
@@ -3154,7 +3208,7 @@ function abrirResp(id, tipo, pre){
   $('#mResp').classList.remove('min'); $('#mResp .bt-min').textContent = '—';
   $('#mResp').classList.add('on'); setTimeout(() => $('#rNome').focus(), 50);
 }
-const fecharResp = () => { $('#mResp').classList.remove('on', 'min'); sugEmEdicao = null; };
+const fecharResp = () => { $('#mResp').classList.remove('on', 'min'); sugEmEdicao = null; notaAceite = ''; };
 
 const NUMERACAO_POR_PILAR = true;
 function numerosLivres(){
@@ -3244,6 +3298,10 @@ $('#fResp').onsubmit = async e => {
       sugAc ? sugAc.autor : '', sugAc ? (tipoSug(sugAc).cls === 't-sin' ? 'Sinalização' : 'Sugestão') : '');
     if(sugAc){
       const sNova = {...(await sugAtual(sugId)), status:'aceito', atualizadoEm: Date.now(), responsavel: adm, descricao:'Resposta Resolutiva', respostaId: id, publicadaComo: id};
+      if(notaAceite) sNova.notaAceite = notaAceite;
+      ['emAnalise','notaAnalise','analisePor','analiseEm'].forEach(k => delete sNova[k]);
+      addHistSug(sNova, { acao: 'aceito', nota: notaAceite, extra: 'resposta alterada (' + id + ')' });
+      notaAceite = '';
       await gravar('sugestoes', sugId, sNova);
       registrar('Aceitou sugestão', sugAc.modelo, `${sugAc.tipo || ''} · enviada por ${sugAc.autor || '—'} · publicada como ${id}${sugAc.atribuidoNome ? ' · estava atribuída a ' + sugAc.atribuidoNome : ''}`);
       render();
@@ -3447,6 +3505,31 @@ function renderHist(){
   $$('[data-hs]').forEach(el => el.onclick = () => { const s = db.sugestoes[el.dataset.hs]; if(s) abrirHistorico(s.respostaId || s.publicadaComo || '', s.modelo); });
 }
 const ID_RESP = /\bR\d{4,}\b/;
+function eventosSug(s){
+  const ev = [{ em: s.criadoEm, cls: 'sug', quem: s.autor || '—', o: `<b>Enviou a ${esc(String(s.tipo || 'sugestão').toLowerCase())}</b>${s.origem === 'consulta' ? ' pelo App 02' : ''}`,
+    det: [s.problema && 'Problema: ' + s.problema, s.justificativa && 'Por quê: ' + s.justificativa].filter(Boolean).join(' · ') }];
+  const h = Object.values(s.historico || {}).filter(Boolean);
+  const NOME = { atribuiu:'Atribuiu', reatribuiu:'Reatribuiu', removeu:'Removeu a atribuição', auto:'Atribuição automática', analise:'Colocou em análise', aceito:'Aceitou', recusado:'Recusou' };
+  const CLS = { atribuiu:'atr', reatribuiu:'atr', removeu:'atr', auto:'atr', analise:'ana', aceito:'dec', recusado:'rec' };
+  h.forEach(x => ev.push({ em: x.em, cls: CLS[x.acao] || '', quem: x.por || '—',
+    o: `<b>${NOME[x.acao] || esc(x.acao)}</b>${x.acao === 'reatribuiu' || (x.acao === 'auto' && x.de) ? ` de ${esc(x.de || '—')} para <b>${esc(x.para || '—')}</b>` : x.para ? ` para <b>${esc(x.para)}</b>` : x.acao === 'removeu' && x.de ? ` (era de ${esc(x.de)})` : ''}${x.extra ? ` · ${esc(x.extra)}` : ''}`,
+    det: x.nota || '' }));
+  if(!h.some(x => /atribu|auto/.test(x.acao)) && s.atribuidoNome)
+    ev.push({ em: s.atribuidoEm, cls: 'atr', quem: s.atribuidoPor || '—', o: `<b>Atribuiu</b> para <b>${esc(s.atribuidoNome)}</b>`, det: '' });
+  if(!h.some(x => x.acao === 'analise') && s.emAnalise)
+    ev.push({ em: s.analiseEm, cls: 'ana', quem: s.analisePor || '—', o: '<b>Colocou em análise</b>', det: s.notaAnalise || '' });
+  if(s.status !== 'pendente' && !h.some(x => x.acao === s.status))
+    ev.push({ em: s.atualizadoEm, cls: s.status === 'aceito' ? 'dec' : 'rec', quem: s.responsavel || '—', o: `<b>${s.status === 'aceito' ? 'Aceitou' : 'Recusou'}</b>`, det: s.motivoRecusa || s.notaAceite || '' });
+  return ev.sort((a, b) => (b.em || 0) - (a.em || 0));
+}
+function abrirHistSug(id){
+  const s = db.sugestoes[id]; if(!s) return;
+  const ev = eventosSug(s);
+  $('#hTit').textContent = 'HISTÓRICO DA SUGESTÃO';
+  $('#hCorpo').innerHTML = `<div class="h-cab"><b>${esc(s.modelo || '—')}</b> · ${esc(s.tipo || '')}<br>Situação: <b>${s.status === 'aceito' ? 'Aceita' : s.status === 'recusado' ? 'Recusada' : s.emAnalise ? 'Em análise' : 'Pendente'}</b>${s.atribuidoNome && s.status === 'pendente' ? ` · atribuída a <b>${esc(s.atribuidoNome)}</b>` : ''}</div>`
+    + ev.map(e => `<div class="h-ev ${e.cls}"><div class="d">${fmt(e.em) || '—'}</div><div><b>${esc(titulo(e.quem))}</b> · ${e.o}${e.det ? `<small>${esc(e.det)}</small>` : ''}</div></div>`).join('');
+  $('#mHist').classList.add('on');
+}
 async function abrirHistorico(rid, nome){
   $('#hTit').textContent = 'HISTÓRICO DA RESPOSTA';
   $('#hCorpo').innerHTML = '<div class="empty">Carregando…</div>';
@@ -3458,11 +3541,7 @@ async function abrirHistorico(rid, nome){
   const ehDela = (id, n) => (rid && id === rid) || (nn && normN(n) === nn);
   const ev = [];
   lista().filter(s => ehDela(s.respostaId || s.publicadaComo, s.modelo) || ehDela('', s.modelo)).forEach(s => {
-    ev.push({ em: s.criadoEm, cls: 'sug', quem: s.autor || '—', o: `<b>Solicitou ${esc(String(s.tipo || 'sugestão').toLowerCase())}</b>${s.origem === 'consulta' ? ' pelo App 02' : ''}`,
-      det: [s.problema && 'Problema: ' + s.problema, s.justificativa && 'Por quê: ' + s.justificativa].filter(Boolean).join(' · ') });
-    if(s.atribuidoNome) ev.push({ em: s.atribuidoEm, cls: '', quem: s.atribuidoPor || '—', o: `<b>Atribuiu</b> para ${esc(s.atribuidoNome)}`, det: '' });
-    if(s.status !== 'pendente') ev.push({ em: s.atualizadoEm, cls: s.status === 'aceito' ? 'dec' : 'rec', quem: s.responsavel || '—',
-      o: `<b>${s.status === 'aceito' ? 'Aceitou e alterou a resposta' : 'Recusou'}</b> (${esc(String(s.tipo || '').toLowerCase())} de ${esc(primeiroNome(s.autor))})`, det: s.motivoRecusa ? 'Motivo: ' + s.motivoRecusa : '' });
+    eventosSug(s).forEach(e => ev.push({ ...e, o: e.o + (e.cls === 'sug' ? '' : ` <small style="display:inline">(${esc(String(s.tipo || '').toLowerCase())} de ${esc(primeiroNome(s.autor))})</small>`) }));
   });
   const pular = /sugest|atribu/i;
   (logCache || []).forEach(x => {
@@ -3639,7 +3718,9 @@ function regraPara(s){
 function aplicarRegra(s){
   const r = regraPara(s); if(!r) return false;
   const u = db.usuarios[r.usuario];
+  const antes = s.atribuidoA ? (s.atribuidoNome || s.atribuidoA) : '';
   Object.assign(s, { atribuidoA: u.u, atribuidoNome: titulo(u.nome), atribuidoPor: 'Automático (regra)', atribuidoEm: Date.now() });
+  addHistSug(s, { acao: 'auto', de: antes, para: titulo(u.nome), por: 'Automático (regra)' });
   return true;
 }
 $('#rgAplicar').onclick = async () => {
