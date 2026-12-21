@@ -1616,6 +1616,14 @@ function token(){
 function pad(n){ return String(n).padStart(2, "0"); }
 function mesStr(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
 var hoje = new Date(), ini = new Date(hoje.getFullYear(), hoje.getMonth() - 5, 1);
+var tabelaDaLista = (function(){
+  var urls = [location.href, document.referrer];
+  try { urls.push(document.querySelector("iframe#gsft_main").contentWindow.location.href); } catch(e){}
+  var txt = urls.map(function(u){ try { return decodeURIComponent(decodeURIComponent(u || "")); } catch(e){ return u || ""; } }).join(" ");
+  var m = txt.match(/([a-z0-9_]+)_list\.do/i);
+  return m ? m[1] : "";
+})();
+var tabelasIniciais = (tabelaDaLista && TABELAS.indexOf(tabelaDaLista) < 0 ? [tabelaDaLista] : []).concat(TABELAS);
 
 var cx = document.createElement("div"); cx.id = "sac-qtd";
 cx.style.cssText = "position:fixed;right:18px;bottom:18px;width:340px;z-index:2147483647;background:#2f3d22;color:#eef0e8;font:13px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.4)";
@@ -1633,12 +1641,19 @@ cx.innerHTML =
     '<label style="font-size:11.5px;letter-spacing:1px">DATA DO CASO<select id="qt-data" style="' + campoCss + '"><option value="closed_at">Encerramento</option><option value="resolved_at">Resolução</option><option value="sys_created_on">Abertura</option><option value="sys_updated_on">Última atualização</option></select></label>' +
     '<label style="font-size:11.5px;letter-spacing:1px">CAMPO DA RESPOSTA<input id="qt-campo" style="' + campoCss + '" value="close_notes"></label>' +
   '</div>' +
+  '<label style="display:block;font-size:11.5px;letter-spacing:1px;margin-top:8px">TABELAS (separadas por vírgula)<textarea id="qt-tabs" rows="3" style="' + campoCss + ';resize:vertical;font-size:11.5px">' + tabelasIniciais.join(", ") + '</textarea></label>' +
+  (tabelaDaLista && TABELAS.indexOf(tabelaDaLista) < 0 ? '<div style="font-size:11.5px;color:#f5d90a;margin-top:2px">Incluí a tabela da lista aberta: ' + tabelaDaLista + '</div>' : '') +
+  '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;cursor:pointer"><input type="checkbox" id="qt-semdata" checked style="margin-top:3px"> Casos sem essa data: contar pela última atualização</label>' +
   '<button id="qt-ir" style="width:100%;margin-top:12px;padding:10px;border:0;border-radius:10px;background:#f5d90a;color:#2f3d22;font-weight:700;letter-spacing:2px;cursor:pointer">CONTAR USOS</button>' +
   '<div id="qt-prog" style="display:none;margin-top:12px">' +
     '<div style="display:flex;justify-content:space-between;align-items:baseline"><b id="qt-pct" style="font-size:26px;color:#f5d90a">0%</b><span id="qt-cont" style="font-size:12px;color:#c9dbb2"></span></div>' +
     '<div style="height:8px;background:#46573a;border-radius:6px;overflow:hidden;margin-top:4px"><div id="qt-barra" style="height:8px;width:0;background:#f5d90a;transition:width .3s"></div></div>' +
   '</div>' +
-  '<div id="qt-log" style="margin-top:10px;font-size:12px;color:#dfe9cf;white-space:pre-wrap;max-height:140px;overflow:auto"></div>' +
+  '<div id="qt-log" style="margin-top:10px;font-size:12px;color:#dfe9cf;white-space:pre-wrap;max-height:180px;overflow:auto"></div>' +
+  '<div style="border-top:1px solid #46573a;margin-top:12px;padding-top:10px">' +
+    '<div style="font-size:11.5px;letter-spacing:1px;margin-bottom:4px">CONFERIR UM CÓDIGO (onde ele aparece e com quais datas)</div>' +
+    '<div style="display:flex;gap:6px"><input id="qt-cod" placeholder="Ex.: CNHXZ2025-05-005" style="' + campoCss + ';flex:1"><button id="qt-conf" style="border:0;border-radius:8px;background:#dfe9cf;color:#2f3d22;font-weight:700;padding:0 12px;cursor:pointer">CONFERIR</button></div>' +
+  '</div>' +
   '</div>';
 document.body.appendChild(cx);
 var $ = function(id){ return cx.querySelector("#" + id); };
@@ -1678,6 +1693,35 @@ async function api(caminho){
 }
 function gerarData(d){ return "javascript:gs.dateGenerate('" + d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "','00:00:00')"; }
 function chave(c){ return c.replace(/[.#$\[\]\/]/g, "_"); }
+function lerTabelas(){ return $("qt-tabs").value.split(/[\s,;]+/).map(function(t){ return t.trim(); }).filter(Boolean).filter(function(t, i, a){ return a.indexOf(t) === i; }); }
+function nomeTab(t){ return NOME_TAB[t.replace("x_mdpdd_detran_csm_", "")] || t; }
+function montarQuery(campo, dataCampo, d0, d1, semData, ult){
+  var faixa = function(f){ return f + ">=" + gerarData(d0) + "^" + f + "<" + gerarData(d1); };
+  var extra = ult ? "^sys_id>" + ult : "";
+  var q = campo + "LIKEXZ20^" + faixa(dataCampo) + extra;
+  if (semData && dataCampo !== "sys_updated_on") q += "^NQ" + campo + "LIKEXZ20^" + dataCampo + "ISEMPTY^" + faixa("sys_updated_on") + extra;
+  return q + "^ORDERBYsys_id";
+}
+$("qt-conf").onclick = async function(){
+  var cod = $("qt-cod").value.trim(), campo = $("qt-campo").value.trim() || "close_notes", dataCampo = $("qt-data").value;
+  if (!cod) { log("Digite o código para conferir.", true); return; }
+  $("qt-log").style.color = ""; log("Conferindo " + cod + " (sem filtro de data)…");
+  var vistos = {}, total = 0;
+  for (var i = 0, tabs = lerTabelas(); i < tabs.length; i++) {
+    try {
+      var q = campo + "LIKE" + cod;
+      var r = await api("table/" + tabs[i] + "?sysparm_limit=10000&sysparm_fields=sys_id," + dataCampo + ",sys_updated_on&sysparm_display_value=false&sysparm_query=" + encodeURIComponent(q + "^ORDERBY" + dataCampo));
+      var l = r.json.result || []; if (!l.length) continue;
+      var novos = l.filter(function(o){ return !vistos[o.sys_id]; }); novos.forEach(function(o){ vistos[o.sys_id] = 1; });
+      total += novos.length;
+      var com = l.filter(function(o){ return o[dataCampo]; }).map(function(o){ return o[dataCampo].slice(0, 7); }).sort();
+      var porMes = {}; com.forEach(function(m){ porMes[m] = (porMes[m] || 0) + 1; });
+      log("• " + nomeTab(tabs[i]) + ": " + l.length + " caso(s)" + (novos.length < l.length ? " (" + (l.length - novos.length) + " repetidos de outra tabela)" : "") +
+        "\n   sem " + dataCampo + ": " + (l.length - com.length) + (com.length ? " · por mês: " + Object.keys(porMes).map(function(m){ return m + "=" + porMes[m]; }).join(", ") : ""));
+    } catch(e) { log("• " + tabs[i] + ": " + e.message, true); }
+  }
+  log(total ? "Total sem repetir: " + total + " caso(s). Se os meses acima estão fora do período escolhido, ajuste DE/ATÉ." : "Nenhum caso com esse código nas tabelas listadas. Abra a lista onde os casos aparecem e cole a API de novo: ela inclui a tabela da lista.");
+};
 
 $("qt-ir").onclick = async function(){
   var de = $("qt-de").value, ate = $("qt-ate").value, campo = $("qt-campo").value.trim() || "close_notes", dataCampo = $("qt-data").value;
@@ -1690,26 +1734,26 @@ $("qt-ir").onclick = async function(){
   var contagem = {}, porTabela = {}, registros = 0, comCodigo = 0;
   meses.forEach(function(m){ contagem[m] = {}; });
   try {
-    var totais = [], soma = 0;
-    for (var i = 0; i < TABELAS.length; i++) {
-      var q0 = campo + "LIKEXZ20^" + dataCampo + ">=" + gerarData(d0) + "^" + dataCampo + "<" + gerarData(d1);
-      var teste = await api("table/" + TABELAS[i] + "?sysparm_limit=1&sysparm_fields=sys_id," + dataCampo + "&sysparm_query=" + encodeURIComponent(q0));
+    var tabs = lerTabelas(), semData = $("qt-semdata").checked, vistos = {}, repetidos = 0, soma = 0;
+    if (!tabs.length) throw new Error("Informe pelo menos uma tabela.");
+    for (var i = 0; i < tabs.length; i++) {
+      var teste = await api("table/" + tabs[i] + "?sysparm_limit=1&sysparm_fields=sys_id," + dataCampo + "&sysparm_query=" + encodeURIComponent(montarQuery(campo, dataCampo, d0, d1, semData, "")));
       var existe = !teste.json.result.length || dataCampo in teste.json.result[0];
-      if (!existe) throw new Error("A tabela " + TABELAS[i] + " não tem o campo de data '" + dataCampo + "'. Escolha outra DATA DO CASO.");
-      totais.push(teste.total); soma += teste.total;
+      if (!existe) throw new Error("A tabela " + tabs[i] + " não tem o campo de data '" + dataCampo + "'. Escolha outra DATA DO CASO.");
+      soma += teste.total;
     }
-    log("Casos com código no período: " + soma.toLocaleString("pt-BR"));
+    log("Casos com código no período (somando as tabelas): " + soma.toLocaleString("pt-BR"));
     var lidos = 0;
-    for (var t = 0; t < TABELAS.length; t++) {
-      var tab = TABELAS[t], nome = NOME_TAB[tab.replace("x_mdpdd_detran_csm_", "")] || tab, ult = "", naTabela = 0;
-      var q = campo + "LIKEXZ20^" + dataCampo + ">=" + gerarData(d0) + "^" + dataCampo + "<" + gerarData(d1);
+    for (var t = 0; t < tabs.length; t++) {
+      var tab = tabs[t], nome = nomeTab(tab), ult = "", naTabela = 0, repAntes = repetidos;
       while (true) {
-        var qq = q + (ult ? "^sys_id>" + ult : "") + "^ORDERBYsys_id";
-        var r = await api("table/" + tab + "?sysparm_limit=" + LOTE + "&sysparm_display_value=false&sysparm_exclude_reference_link=true&sysparm_fields=sys_id," + campo + "," + dataCampo + "&sysparm_query=" + encodeURIComponent(qq));
+        var r = await api("table/" + tab + "?sysparm_limit=" + LOTE + "&sysparm_display_value=false&sysparm_exclude_reference_link=true&sysparm_fields=sys_id," + campo + "," + dataCampo + ",sys_updated_on&sysparm_query=" + encodeURIComponent(montarQuery(campo, dataCampo, d0, d1, semData, ult)));
         var lote = r.json.result || [];
         lote.forEach(function(o){
+          if (vistos[o.sys_id]) { repetidos++; return; }
+          vistos[o.sys_id] = 1;
           registros++;
-          var v = String(o[dataCampo] || ""); if (!v) return;
+          var v = String(o[dataCampo] || (semData ? o.sys_updated_on : "") || ""); if (!v) return;
           var dt = new Date(v.replace(" ", "T") + "Z"); if (isNaN(dt)) return;
           var m = mesStr(dt); if (!contagem[m]) return;
           var achados = String(o[campo] || "").match(CODIGO); if (!achados) return;
@@ -1722,8 +1766,8 @@ $("qt-ir").onclick = async function(){
         ult = lote[lote.length - 1].sys_id;
         await new Promise(function(ok){ setTimeout(ok, 300); });
       }
-      porTabela[tab] = naTabela;
-      log(nome + ": " + naTabela.toLocaleString("pt-BR") + " casos");
+      porTabela[tab] = naTabela - (repetidos - repAntes);
+      log(nome + ": " + porTabela[tab].toLocaleString("pt-BR") + " casos" + (repetidos > repAntes ? " (+" + (repetidos - repAntes) + " já contados em outra tabela)" : ""));
     }
     progresso(1, 1, "Enviando ao App 01…");
     var base = FIREBASE.replace(/\/+$/, "");
@@ -1731,7 +1775,7 @@ $("qt-ir").onclick = async function(){
       var rr = await fetch(base + "/usoRespostas/" + meses[k] + ".json", { method: "PUT", body: JSON.stringify(Object.keys(contagem[meses[k]]).length ? contagem[meses[k]] : null) });
       if (!rr.ok) throw new Error("Firebase respondeu " + rr.status + " ao gravar " + meses[k]);
     }
-    var meta = { coletadoEm: Date.now(), de: de, ate: ate, meses: meses, campo: campo, campoData: dataCampo, casos: registros, comCodigo: comCodigo, porTabela: porTabela, origem: location.host };
+    var meta = { coletadoEm: Date.now(), de: de, ate: ate, meses: meses, campo: campo, campoData: dataCampo, semData: semData, casos: registros, comCodigo: comCodigo, repetidos: repetidos, tabelas: tabs, porTabela: porTabela, origem: location.host };
     await fetch(base + "/usoMeta.json", { method: "PUT", body: JSON.stringify(meta) });
     var usos = meses.reduce(function(s, m){ return s + Object.keys(contagem[m]).reduce(function(a, c){ return a + contagem[m][c]; }, 0); }, 0);
     progresso(1, 1, "Concluído");
@@ -4221,7 +4265,7 @@ async function carregarQtd(forcar){
 function renderQtd(){
   const m = qtMeta;
   $('#qtMeta').className = 'qt-meta' + (m ? '' : ' off');
-  $('#qtMeta').innerHTML = m ? `Última contagem: <b>${fmt(m.coletadoEm)}</b> · período <b>${nomeMes(m.de)} a ${nomeMes(m.ate)}</b> · ${Number(m.comCodigo || 0).toLocaleString('pt-BR')} casos com código (pela data de ${({ closed_at:'encerramento', resolved_at:'resolução', sys_created_on:'abertura', sys_updated_on:'última atualização' })[m.campoData] || m.campoData})`
+  $('#qtMeta').innerHTML = m ? `Última contagem: <b>${fmt(m.coletadoEm)}</b> · período <b>${nomeMes(m.de)} a ${nomeMes(m.ate)}</b> · ${Number(m.comCodigo || 0).toLocaleString('pt-BR')} casos com código (pela data de ${({ closed_at:'encerramento', resolved_at:'resolução', sys_created_on:'abertura', sys_updated_on:'última atualização' })[m.campoData] || m.campoData}${m.semData ? '; sem essa data, pela última atualização' : ''}) · ${(m.tabelas || []).length || 7} tabela(s)`
     : '⚠ Ainda não há contagem. Siga os passos acima.';
   const todosMeses = Object.keys(qtDados || {}).sort();
   if(!todosMeses.length){ $('#qtTiles').innerHTML = ''; $('#qtTabela').innerHTML = '<div class="empty">Nenhuma quantidade coletada ainda.</div>'; return; }
