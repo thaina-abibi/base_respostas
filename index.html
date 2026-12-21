@@ -399,6 +399,15 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
 #mResp .dlg input.bolinha:checked{background:#f5d90a;box-shadow:inset 0 0 0 4px #fff}
 #mResp .dlg input.bolinha:focus-visible{outline:2px solid #2f3d22;outline-offset:2px}
 #rCod{text-transform:uppercase;letter-spacing:2px;background:#eef2ea;color:#2f3d22;font-weight:600;cursor:default}
+#rCod.manual{background:#fff;cursor:text;box-shadow:inset 0 0 0 2px #e3cf3a}
+.cod-linha{display:flex;gap:8px;align-items:center}
+.cod-linha input{flex:1}
+.cod-bt{flex:none;border:1px solid #c8d4b8;background:#fff;color:#2f3d22;border-radius:10px;padding:8px 12px;font-size:11.5px;letter-spacing:1.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.cod-bt:hover{background:#f5d90a;border-color:#d8bd00}
+.cod-ant-rot{display:block;margin-top:10px;font-size:inherit}
+.cod-ant-rot small{font-size:11px;letter-spacing:.5px;color:#777;text-transform:none}
+#rCodAnt{text-transform:uppercase;letter-spacing:1px;font-size:13px}
+.qt-ant{display:block;font-size:10.5px;color:#7a8a63;letter-spacing:.3px;font-family:inherit}
 .cod-info{display:block;font-size:11.5px;letter-spacing:.5px;color:#777;margin-top:2px;text-transform:none}
 .cod-info.aviso{color:#b42318}
 .cod-chip{display:inline-block;margin-top:4px;background:#2f3d22;color:#f5d90a;border-radius:6px;padding:1px 8px;font-size:11.5px;letter-spacing:1.5px;font-family:'Oswald',sans-serif}
@@ -824,8 +833,10 @@ main{flex:1;min-width:0;height:100%;overflow:hidden;position:relative}
       <label id="rPilarWrap">PILAR<select id="rPilar"></select></label>
       <label id="rDescWrap">DESCRIÇÃO RESUMIDA<select id="rDesc"></select><input id="rDescLivre" hidden placeholder="Escreva a descrição resumida"></label>
       <label class="full" id="rCodWrap">CÓDIGO INVISÍVEL
-        <input id="rCod" readonly tabindex="-1" autocomplete="off" spellcheck="false" placeholder="gerado pelo pilar, descrição e número do nome">
-        <small id="rCodInfo" class="cod-info"></small></label>
+        <span class="cod-linha"><input id="rCod" readonly tabindex="-1" autocomplete="off" spellcheck="false" placeholder="gerado pelo pilar, descrição e número do nome"><button type="button" class="cod-bt" id="rCodModo">✎ EDITAR</button></span>
+        <small id="rCodInfo" class="cod-info"></small>
+        <span class="cod-ant-rot">CÓDIGOS ANTERIORES <small>(contam junto nas Quantidades · separe por vírgula)</small></span>
+        <input id="rCodAnt" autocomplete="off" spellcheck="false" placeholder="nenhum — os códigos trocados entram aqui sozinhos"></label>
       <div class="full rt-wrap">
         <span class="rt-rot">TEXTO DA RESPOSTA</span>
         <div class="rt-barra" role="toolbar" aria-label="Formatação">
@@ -3283,7 +3294,7 @@ $('#rCopiarSN').onclick = () => {
     nomeAtual: r ? r.nome : '',
     nome: $('#rNome').value.trim(),
     descricao: modoServico ? $('#rDescLivre').value.trim() : $('#rDesc').value,
-    html: (() => { const c = modoServico ? '' : gerarCodigo($('#rPilar').value, $('#rDesc').value, $('#rNome').value); const corpo = editorHtml();
+    html: (() => { const c = codigoDoEditor(); const corpo = editorHtml();
       return corpo + (c ? '\n\n' + HTML_CODIGO_INVISIVEL(c) : ''); })()
   });
 };
@@ -3301,7 +3312,7 @@ async function copiarSugestaoSN(id){
     nomeAtual: nova ? '' : (base ? base.nome : s.modelo),
     nome: nova ? s.modelo : (base ? base.nome : s.modelo),
     descricao: nova ? (descricaoPadrao(s.descricao) || 'Resposta Resolutiva') : '',
-    html: montarHtmlSN(texto, gerarCodigo(base ? base.pilar : (PILAR_SIGLA[s.area] || 'Geral'),
+    html: montarHtmlSN(texto, (base && base.codigoManual && base.codigo) || gerarCodigo(base ? base.pilar : (PILAR_SIGLA[s.area] || 'Geral'),
             base ? base.descricao : (descricaoPadrao(s.descricao) || 'Resposta Resolutiva'), base ? base.nome : s.modelo)
           || (base && base.codigo) || primeiroCodigo(texto))
   });
@@ -3425,17 +3436,50 @@ async function carregarBase(forcar){
   catch(e){ toast('NÃO FOI POSSÍVEL CARREGAR A BASE: ' + e.message, true); }
 }
 let editandoResp = '';
-let textoOriginal = '', editorMexido = false, codigoAnterior = '';
+let textoOriginal = '', editorMexido = false, codigoAnterior = '', codigoManual = false;
+const RE_COD_LOG = /código vinculado: "([^"]*)" → "([^"]*)"/g;
+const limparCod = c => String(c || '').toUpperCase().replace(/\s+/g, '').replace(/[^A-Z0-9._-]/g, '');
+function listaCodigos(t){ return String(t || '').split(/[\s,;]+/).map(limparCod).filter(Boolean).filter((c, i, a) => a.indexOf(c) === i); }
+function codigosHistoricos(id){
+  const r = baseResp && baseResp[id]; if(!r) return [];
+  const atual = limparCod(r.codigo || primeiroCodigo(r.texto)), l = listaCodigos((r.codigosAnteriores || []).join(','));
+  (logCache || []).forEach(x => {
+    const m = String(x.alvo || '').match(ID_RESP); if(!m || m[0] !== id) return;
+    String(x.detalhe || '').replace(RE_COD_LOG, (t, a, b) => { [a, b].map(limparCod).forEach(c => { if(c && !l.includes(c)) l.push(c); }); return t; });
+  });
+  return l.filter(c => c !== atual);
+}
+function codigoDoEditor(){
+  if(modoServico) return '';
+  return codigoManual ? limparCod($('#rCod').value) : gerarCodigo($('#rPilar').value, $('#rDesc').value, $('#rNome').value);
+}
+function modoCodigo(manual){
+  codigoManual = manual;
+  const el = $('#rCod');
+  el.readOnly = !manual; el.tabIndex = manual ? 0 : -1; el.classList.toggle('manual', manual);
+  $('#rCodModo').textContent = manual ? '↺ AUTOMÁTICO' : '✎ EDITAR';
+  $('#rCodModo').title = manual ? 'Voltar a gerar o código pela regra (pilar, descrição e número)' : 'Digitar o código à mão';
+  atualizarCodigo();
+}
+$('#rCodModo').onclick = () => { modoCodigo(!codigoManual); if(codigoManual){ $('#rCod').focus(); $('#rCod').select(); } };
+$('#rCod').addEventListener('input', () => { if(codigoManual) atualizarCodigo(); });
 function atualizarCodigo(){
-  const c = gerarCodigo($('#rPilar').value, $('#rDesc').value, $('#rNome').value);
-  $('#rCod').value = c;
+  const regra = gerarCodigo($('#rPilar').value, $('#rDesc').value, $('#rNome').value);
   const info = $('#rCodInfo');
+  if(codigoManual){
+    const c = limparCod($('#rCod').value);
+    info.className = 'cod-info' + (c ? '' : ' aviso');
+    info.textContent = c ? `Código definido à mão.${regra && regra !== c ? ' Pela regra seria: ' + regra + '.' : ''}${codigoAnterior && codigoAnterior !== c ? ' O anterior (' + codigoAnterior + ') vai para os códigos anteriores.' : ''}` : 'Digite o código ou clique em AUTOMÁTICO.';
+    return;
+  }
+  const c = regra;
+  $('#rCod').value = c;
   if(!c){
     info.className = 'cod-info aviso';
     info.textContent = !$('#rDesc').value ? 'Escolha a descrição resumida para gerar o código.' : 'O nome precisa começar com o número do modelo (ex.: 001 - …) para gerar o código.';
   } else {
     info.className = 'cod-info';
-    info.textContent = codigoAnterior && codigoAnterior !== c ? `Gerado automaticamente. Código anterior: ${codigoAnterior}` : 'Gerado automaticamente pelo pilar, descrição e número do nome.';
+    info.textContent = codigoAnterior && codigoAnterior !== c ? `Gerado automaticamente. Código anterior: ${codigoAnterior} (vai para os códigos anteriores)` : 'Gerado automaticamente pelo pilar, descrição e número do nome.';
   }
 }
 ['input','change'].forEach(ev => ['#rNome','#rPilar','#rDesc'].forEach(s => $(s).addEventListener(ev, atualizarCodigo)));
@@ -3475,7 +3519,11 @@ function abrirResp(id, tipo, pre){
   }).catch(() => {});
   editorMexido = false;
   codigoAnterior = r.codigo || primeiroCodigo(r.texto) || '';
-  atualizarCodigo();
+  $('#rCod').value = r.codigoManual ? (r.codigo || '') : '';
+  modoCodigo(!!r.codigoManual && !modoServico);
+  $('#rCodAnt').value = id ? codigosHistoricos(id).join(', ') : '';
+  if(id && !logCache && FB_ON) carregarLog().then(() => { if(editandoResp === id && $('#mResp').classList.contains('on') && !$('#rCodAnt').dataset.mexido) $('#rCodAnt').value = codigosHistoricos(id).join(', '); }).catch(() => {});
+  $('#rCodAnt').dataset.mexido = '';
   $('#rAtivo').checked = modoServico ? false : r.ativo !== false; $('#rNotif').checked = !modoServico;
   $('#rAtivo').disabled = $('#rNotif').disabled = modoServico;
   $('#rInfo').textContent = id ? `Última edição: ${r.atualizadoEm || '—'}${r.atualizadoPor ? ' por ' + r.atualizadoPor : ''}` : '';
@@ -3542,10 +3590,11 @@ function fotoResp(){
     campos[el.id] = f;
   });
   return { tipo: 'resp', n: ++seqMin, campos, modal: $('#mResp').className,
-    g: { editandoResp, modoServico, sugEmEdicao, notaAceite, textoOriginal, editorMexido, codigoAnterior, bannerExistente } };
+    g: { editandoResp, modoServico, sugEmEdicao, notaAceite, textoOriginal, editorMexido, codigoAnterior, bannerExistente, codigoManual } };
 }
 function aplicarFoto(f){
   ({ editandoResp, modoServico, sugEmEdicao, notaAceite, textoOriginal, editorMexido, codigoAnterior, bannerExistente } = f.g);
+  codigoManual = !!f.g.codigoManual;
   Object.keys(f.campos).forEach(id => {
     const el = document.getElementById(id), c = f.campos[id]; if(!el) return;
     if(c.html !== undefined) el.innerHTML = c.html;
@@ -3612,6 +3661,7 @@ $$('[data-min]').forEach(b => b.onclick = e => {
   if(b.dataset.min === 'mResp') minimizarResp(); else minimizarNova();
 });
 ['copy','cut','dragstart','contextmenu'].forEach(ev => $('#rCod').addEventListener(ev, e => e.preventDefault()));
+$('#rCodAnt').addEventListener('input', () => { $('#rCodAnt').dataset.mexido = '1'; });
 
 
 $('#rExcluir').onclick = () => { if(!editandoResp) return fecharResp(); const id = editandoResp; fecharResp(); abrirExcluir(id); };
@@ -3623,9 +3673,10 @@ $('#fResp').onsubmit = async e => {
   const sugId = sugEmEdicao, sugAc = sugId ? db.sugestoes[sugId] : null;
   try{
     const agora = fmt(Date.now()), adm = me ? titulo(me.nome) : '';
-    const codigo = modoServico ? '' : gerarCodigo($('#rPilar').value, $('#rDesc').value, $('#rNome').value);
+    const codigo = codigoDoEditor();
+    if(codigoManual && !modoServico && !/^[A-Z0-9][A-Z0-9._-]{3,}$/.test(codigo)){ toast('DIGITE UM CÓDIGO VÁLIDO (LETRAS, NÚMEROS E -)', true); bt.disabled = false; return; }
     if(modoServico && !$('#rDescLivre').value.trim()){ toast('ESCREVA A DESCRIÇÃO RESUMIDA', true); bt.disabled = false; return; }
-    if(!modoServico && !codigo && !confirm('Não deu para gerar o código invisível (o nome precisa começar com o número do modelo). Salvar sem código?')){ bt.disabled = false; return; }
+    if(!modoServico && !codigo && !codigoManual && !confirm('Não deu para gerar o código invisível (o nome precisa começar com o número do modelo). Salvar sem código?')){ bt.disabled = false; return; }
     const repetido = codigo ? Object.keys(baseResp || {}).filter(k => k !== editandoResp && String(baseResp[k].codigo || '').toUpperCase() === codigo) : [];
     if(repetido.length && !confirm(`O código ${codigo} já está vinculado a:\n${repetido.slice(0, 5).map(k => '• ' + k + ' ' + baseResp[k].nome).join('\n')}\n\nVincular também a esta resposta?`)){ bt.disabled = false; return; }
     if(!modoServico && !$('#rDesc').value){ toast('ESCOLHA A DESCRIÇÃO RESUMIDA', true); bt.disabled = false; return; }
@@ -3639,8 +3690,17 @@ $('#fResp').onsubmit = async e => {
       descricao: modoServico ? $('#rDescLivre').value.trim() : $('#rDesc').value, texto,
       ativo: modoServico ? false : $('#rAtivo').checked, atualizadoEm: agora, atualizadoPor: adm };
     let id = editandoResp, obj; const antes = id ? {...baseResp[id]} : null;
+    if(!modoServico){
+      const ant = listaCodigos($('#rCodAnt').value);
+      const velho = limparCod(antes ? (antes.codigo || primeiroCodigo(antes.texto)) : '');
+      if(velho && velho !== codigo && !ant.includes(velho)) ant.push(velho);
+      dados.codigosAnteriores = ant.filter(c => c !== codigo);
+      dados.codigoManual = codigoManual;
+    }
     if(id){ obj = {...baseResp[id], ...dados, id}; }
     else { id = await proximoNum('R', 'respostas'); obj = {id, tabelas: modoServico ? [TABELA_SERVICOS] : [], campo:'close_notes', subtema: modoServico ? '' : 'A classificar', obs:'', criadoEm:agora, ...(modoServico ? { tipo:'servico' } : {}), ...dados}; }
+    if(!obj.codigosAnteriores?.length) delete obj.codigosAnteriores;
+    if(!obj.codigoManual) delete obj.codigoManual;
     await fb('respostas/' + id, 'PUT', obj);
     await fb('respostasHtml/' + id, 'PUT', htmlFinal);
     baseResp[id] = obj;
@@ -3802,13 +3862,17 @@ $('#altAplicar').onclick = async () => {
     ids.forEach(id => {
       const r = baseResp[id] || {};
       if(campo !== '__codigo') mud['respostas/' + id + '/' + campo] = valor;
-      if(campo === 'pilar' || campo === 'descricao' || campo === '__codigo'){
+      if((campo === 'pilar' || campo === 'descricao' || campo === '__codigo') && !(r.codigoManual && campo !== '__codigo')){
         const novo = {...r, ...(campo !== '__codigo' ? {[campo]: valor} : {})};
         const cod = gerarCodigo(novo.pilar, novo.descricao, novo.nome);
         if(cod){
           novosCod[id] = cod;
           mud['respostas/' + id + '/codigo'] = cod;
           mud['respostas/' + id + '/texto'] = semCodigos(r.texto) + '\n' + cod;
+          const velho = limparCod(r.codigo || primeiroCodigo(r.texto)), ant = listaCodigos((r.codigosAnteriores || []).join(','));
+          if(velho && velho !== cod && !ant.includes(velho)) ant.push(velho);
+          mud['respostas/' + id + '/codigosAnteriores'] = ant.filter(c => c !== cod).length ? ant.filter(c => c !== cod) : null;
+          if(campo === '__codigo') mud['respostas/' + id + '/codigoManual'] = null;
         }
       }
       mud['respostas/' + id + '/atualizadoEm'] = agora;
@@ -4252,7 +4316,7 @@ async function carregarQtd(forcar){
   if(qtDados && !forcar){ renderQtd(); return; }
   $('#qtTabela').innerHTML = '<div class="empty">Carregando…</div>';
   try{
-    const [u, m] = await Promise.all([fb('usoRespostas'), fb('usoMeta'), carregarBase()]);
+    const [u, m] = await Promise.all([fb('usoRespostas'), fb('usoMeta'), carregarBase(), logCache ? null : carregarLog().catch(() => {})]);
     qtDados = u || {}; qtMeta = m;
     const meses = Object.keys(qtDados).sort();
     const op = meses.map(x => `<option value="${x}">${nomeMes(x)}</option>`).join('');
@@ -4272,21 +4336,26 @@ function renderQtd(){
   let de = $('#qtDe').value, ate = $('#qtAte').value;
   if(de > ate) [de, ate] = [ate, de];
   const meses = todosMeses.filter(x => x >= de && x <= ate);
-  const porCod = {};
+  const porCod = {}, respDe = {};
   Object.keys(baseResp || {}).forEach(id => {
     const r = baseResp[id]; if(!r) return;
-    const c = r.codigo || primeiroCodigo(r.texto); if(c) porCod[chaveCod(c)] = { ...r, id };
+    const c = r.codigo || primeiroCodigo(r.texto);
+    const todos = (c ? [limparCod(c)] : []).concat(codigosHistoricos(id));
+    if(!todos.length) return;
+    respDe[id] = { ...r, id, atual: c ? limparCod(c) : '', anteriores: todos.filter(x => x !== limparCod(c)) };
+    todos.forEach(x => { if(!porCod[chaveCod(x)]) porCod[chaveCod(x)] = id; });
   });
   const linhas = {};
   meses.forEach(mm => Object.entries(qtDados[mm] || {}).forEach(([k, n]) => {
-    if(!linhas[k]) linhas[k] = { k, r: porCod[k], meses: {}, total: 0 };
-    linhas[k].meses[mm] = n; linhas[k].total += n;
+    const id = porCod[k], ch = id ? 'R:' + id : k;
+    if(!linhas[ch]) linhas[ch] = { k: id ? respDe[id].atual || k : k, r: id ? respDe[id] : null, meses: {}, total: 0, achados: {} };
+    linhas[ch].meses[mm] = (linhas[ch].meses[mm] || 0) + n; linhas[ch].total += n; linhas[ch].achados[k] = (linhas[ch].achados[k] || 0) + n;
   }));
-  if($('#qtSemUso').checked) Object.keys(porCod).forEach(k => {
-    const r = porCod[k]; if(!linhas[k] && destinoDe(r) !== 'servicos') linhas[k] = { k, r, meses: {}, total: 0 };
+  if($('#qtSemUso').checked) Object.keys(respDe).forEach(id => {
+    const r = respDe[id]; if(!linhas['R:' + id] && destinoDe(r) !== 'servicos') linhas['R:' + id] = { k: r.atual, r, meses: {}, total: 0, achados: {} };
   });
   const pil = $('#qtPilar').value, q = normN($('#qtBusca').value);
-  let l = Object.values(linhas).filter(x => (!pil || (x.r && (x.r.pilar || 'Geral') === pil)) && (!q || normN(x.k).includes(q) || (x.r && normN(x.r.nome).includes(q))));
+  let l = Object.values(linhas).filter(x => (!pil || (x.r && (x.r.pilar || 'Geral') === pil)) && (!q || normN(x.k).includes(q) || (x.r && (normN(x.r.nome).includes(q) || x.r.anteriores.some(c => normN(c).includes(q))))));
   l.sort(qtOrdem === 'nome' ? (a, b) => String(a.r ? a.r.nome : a.k).localeCompare(b.r ? b.r.nome : b.k, 'pt-BR', { numeric:true })
     : qtOrdem === 'total' ? (a, b) => b.total - a.total : (a, b) => (b.meses[qtOrdem] || 0) - (a.meses[qtOrdem] || 0));
   const usos = l.reduce((s, x) => s + x.total, 0), usadas = l.filter(x => x.total).length;
@@ -4303,7 +4372,7 @@ function renderQtd(){
   const max = Math.max(1, ...l.map(x => x.total));
   const th = (k, t, e) => `<th class="${e ? 'e' : ''}${qtOrdem === k ? ' on' : ''}" data-qto="${k}">${t}${qtOrdem === k ? ' ▾' : ''}</th>`;
   $('#qtTabela').innerHTML = l.length ? `<table><thead><tr><th class="e">#</th>${th('nome', 'RESPOSTA', true)}<th class="e">CÓDIGO</th>${meses.map(mm => th(mm, nomeMes(mm).toUpperCase())).join('')}${th('total', 'TOTAL')}</tr></thead><tbody>`
-    + l.map((x, i) => `<tr><td class="e" style="min-width:0;color:#8a937e">${i + 1}</td><td class="e">${x.r ? esc(x.r.nome) : '<span class="qt-fora">código não está na base</span>'}</td><td class="cod">${esc(x.r ? (x.r.codigo || primeiroCodigo(x.r.texto)) : x.k)}</td>`
+    + l.map((x, i) => `<tr><td class="e" style="min-width:0;color:#8a937e">${i + 1}</td><td class="e">${x.r ? esc(x.r.nome) : '<span class="qt-fora">código não está na base</span>'}</td><td class="cod">${esc(x.r ? (x.r.atual || '—') : x.k)}${x.r && x.r.anteriores.length ? `<span class="qt-ant" title="${esc(x.r.anteriores.map(c => c + ': ' + (x.achados[chaveCod(c)] || 0) + ' uso(s)').join(' · '))}">+ ${x.r.anteriores.length} anterior${x.r.anteriores.length > 1 ? 'es' : ''}: ${esc(x.r.anteriores.join(', '))}</span>` : ''}</td>`
       + meses.map(mm => `<td class="${x.meses[mm] ? '' : 'z'}">${x.meses[mm] ? n(x.meses[mm]) : '0'}</td>`).join('')
       + `<td class="tot"><span class="qt-bar" style="width:${Math.max(2, Math.round(x.total / max * 70))}px"></span>${n(x.total)}</td></tr>`).join('')
     + `</tbody><tfoot><tr><td></td><td class="e"><b>TOTAL</b></td><td></td>${porMes.map(v => `<td><b>${n(v)}</b></td>`).join('')}<td class="tot"><b>${n(usos)}</b></td></tr></tfoot></table>`
